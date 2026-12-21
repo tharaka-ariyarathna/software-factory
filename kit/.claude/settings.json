@@ -1,0 +1,79 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/bin/python:*)",
+      "Bash(.venv/Scripts/python:*)",
+      "Bash(.venv/Scripts/python.exe:*)",
+      "Bash(python factory.py:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(pytest:*)",
+      "Bash(python:*)",
+      "Bash(make check)",
+      "Bash(make:*)",
+      "Bash(ruff:*)",
+      "Bash(mypy:*)",
+      "Bash(curl:*)",
+      "Bash(postman:*)",
+      "Bash(npx playwright:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(ls:*)",
+      "Edit(./.factory/runs/**)",
+      "Write(./.factory/runs/**)",
+      "Write(./.factory/draft.json)",
+      "Edit(./.factory/draft.json)"
+    ],
+    "deny": [
+      "Edit(./docs/design.md)",
+      "Write(./docs/design.md)",
+      "Edit(./.factory/board.json)",
+      "Write(./.factory/board.json)",
+      "Edit(./.factory/usage.db)",
+      "Write(./.factory/usage.db)",
+      "Edit(./mocks/**)",
+      "Write(./mocks/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Write(./.env)",
+      "Bash(cat .env*)",
+      "Bash(type .env*)",
+      "Bash(git push:*)",
+      "Bash(git checkout:*)",
+      "Bash(git switch:*)",
+      "Bash(git merge:*)",
+      "Bash(git rebase:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(rm -rf:*)",
+      "Edit(./factory.py)",
+      "Write(./factory.py)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint_changed.py\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/check_before_stop.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

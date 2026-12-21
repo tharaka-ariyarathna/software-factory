@@ -1,0 +1,31 @@
+{
+  "project": "Expense Approval Service",
+  "spec": "docs/design.md",
+  "base_branch": "main",
+  "integration_branch": "factory/integration",
+  "check": "make check",
+  "test_globs": ["tests/*", "tests/**/*", "test_*.py"],
+  "test_files_cmd": "python -m pytest -q --tb=line -p no:cacheprovider {files}",
+  "lint_cmd": "ruff format \"{file}\" && ruff check --fix \"{file}\"",
+  "lint_ext": [".py"],
+  "env": {
+    "ANTHROPIC_API_KEY": "mock-key",
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8100",
+    "FINANCE_BASE_URL": "http://127.0.0.1:8200"
+  },
+  "services": [
+    {"name": "claude-mock",  "start": "python mocks/claude_mock.py",  "health": "http://127.0.0.1:8100/", "timeout_s": 20},
+    {"name": "finance-mock", "start": "python mocks/finance_mock.py", "health": "http://127.0.0.1:8200/", "timeout_s": 20},
+    {"name": "app",          "start": "python run.py",                "health": "http://127.0.0.1:8000/docs", "timeout_s": 30}
+  ],
+  "qa_surfaces": ["http"],
+  "web_url": null,
+  "retry_limits": {"verify": 3, "review": 2, "qa": 2},
+  "orchestrator_model": "sonnet",
+  "permission_mode": "acceptEdits",
+  "_notes": [
+    "Service start commands and health URLs above are placeholders: set them to the real mock and app commands.",
+    "A health URL that answers any non-5xx status counts as up.",
+    "Add \"browser\" to qa_surfaces and set web_url for projects with a web UI."
+  ]
+}

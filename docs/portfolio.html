@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Software Factory</title>
+<meta name="claude:search" content="A portfolio case study of a local AI software factory built on Claude Code: specialised agents turn a design document into reviewed, tested, integrated stories with only two human checkpoints. It covers the architecture, pipeline, context engineering, guardrails, a full worked run, results, problems found, and interview questions with answers. Similar to a project write-up or engineering case study.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--sky:#4fb3e8;--or:#ff7a1a;--mut:light-dark(#4a5a70,#9fb0c6);--line:light-dark(#dbe4ee,#20344d);--card:light-dark(#f4f8fc,#11223a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(24px,3.5vw,32px);margin-top:1.6em}h3{font-size:19px;margin-top:1.4em}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scroll-padding-top:72px}
+.w{max-width:1100px;margin:auto;padding:0 20px}
+header{background:var(--sky);color:#10223a;padding:40px 0 32px}
+header p{max-width:70ch;font-size:17px}
+nav{border-bottom:1px solid var(--line);background:var(--bg)}
+nav .w{display:flex;gap:18px;overflow-x:auto;padding-block:10px}nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
+.figs div{background:#ffffffcc;border-radius:8px;padding:12px 14px}.figs b{display:block;font:600 28px Outfit,sans-serif}.figs span{font-size:14px}
+.pipe{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.pipe span{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;font-weight:600}
+.pipe .h{background:var(--or);color:#fff;border-color:var(--or)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
+.k{color:var(--or);font-weight:600}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;background:var(--card)}summary{cursor:pointer;font-weight:600}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px}
+.bar{display:grid;grid-template-columns:7em 1fr 4.5em;gap:8px;align-items:center;font-size:14px;margin:4px 0}.bar i{display:block;height:14px;background:var(--sky);border-radius:3px}
+.note{color:var(--mut);font-size:14px}
+footer{margin-top:48px;padding:24px 0;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header><div class="w">
+<h1>Software Factory: a design doc in, reviewed and tested code out</h1>
+<p>A local, generic AI software factory built on Claude Code. Specialised agents turn a design document into small stories with Given/When/Then acceptance criteria, then build, verify, review, QA-test and integrate each story on its own. A human steps in at exactly two points. It ran end to end on a real backend service on a Claude Pro plan, with no paid API usage.</p>
+<div class="figs">
+<div><b>8</b><span>specialised agents</span></div>
+<div><b>2</b><span>human checkpoints</span></div>
+<div><b>10</b><span>stories built and released</span></div>
+<div><b>106</b><span>automated tests in the product</span></div>
+<div><b>6 / 6</b><span>acceptance checks passed</span></div>
+<div><b>$0</b><span>billed (Pro subscription only)</span></div>
+</div></div></header>
+
+<nav><div class="w"><a href="#summary">Summary</a><a href="#why">Why</a><a href="#arch">Architecture</a><a href="#pipeline">Pipeline</a><a href="#agents">Agents</a><a href="#context">Context engineering</a><a href="#guard">Guardrails</a><a href="#run">The run</a><a href="#results">Results</a><a href="#lessons">Problems and fixes</a><a href="#limits">Limits</a><a href="#cv">CV lines</a><a href="#qa">Interview Q&amp;A</a><a href="#facts">Fact sheet</a></div></nav>
+
+<main class="w">
+
+<h2 id="summary">Summary</h2>
+<p><b>What it is:</b> a reusable kit (one Python script, eight agent definitions, five skills, two hooks and a settings file) that installs into any repository and turns a design document into working, reviewed software through a fixed, resumable pipeline.</p>
+<p><b>My role:</b> I designed the system: the process, the roles, the state machine, the human checkpoints, the retry limits and the token strategy. I wrote the 749-line architecture spec with Claude Code, then had Claude Code implement the kit, installed it into a test project and ran it. I reviewed every result, made the release decisions and fixed what the run exposed.</p>
+<p><b>Proof it works:</b> it built a FastAPI + SQLite expense approval service (AI policy check with Claude, approval rules, idempotent finance payouts with retries) in 10 stories. The service passed 6 of 6 acceptance checks, 31 of 31 live edge cases against mock AI and finance services, and 106 automated tests, from a clean install.</p>
+
+<h2 id="why">Why I built it</h2>
+<p>AI coding assistants write code fast, but one long chat session that plans, writes, tests and approves its own work has three problems: it grades its own homework, its context fills with noise until quality drops, and a human ends up reviewing one huge diff. I wanted the discipline of a good engineering team instead:</p>
+<ul>
+<li>Requirements settled as testable acceptance criteria <span class="k">before</span> any code.</li>
+<li>Separate roles with separate context: the builder never reviews or QA-tests its own work.</li>
+<li>Trust from deterministic checks, not from a model saying "done".</li>
+<li>Small stories reviewed one at a time, in a sensible order.</li>
+<li>Cheap enough to run on a Claude Pro plan (5-hour usage windows).</li>
+</ul>
+
+<h2 id="arch">Architecture</h2>
+<p>Three layers, each with one job:</p>
+<table class="stack"><thead><tr><th>Layer</th><th>What</th><th>Costs tokens?</th></tr></thead><tbody>
+<tr><td><b>Driver</b></td><td><code>factory.py loop</code>: picks the next ready story, starts services, launches one fresh headless Claude Code session per story (<code>claude -p --output-format json</code>), records usage, repeats.</td><td>No</td></tr>
+<tr><td><b>Orchestrator</b></td><td>The <code>/factory-run-one</code> skill: a deliberately thin session that only calls agents and scripts, reads their short reply blocks and moves the story's status. It never reads code, diffs or logs.</td><td>A little</td></tr>
+<tr><td><b>Agents</b></td><td>Eight subagents with narrow tools, fixed inputs (file paths, not contents) and a fixed short reply format.</td><td>Yes</td></tr>
+<tr><td><b>Scripts</b></td><td><code>factory.py</code> (~1,070 lines, standard library only): board, state machine, git flow, service start/health, verification, review packets, usage database.</td><td>No</td></tr>
+</tbody></table>
+<h3>Where state lives</h3>
+<ul>
+<li><code>.factory/board.json</code>: every story, its acceptance criteria, status, dependencies and notes. Changed <b>only</b> through <code>factory.py</code>; agents are denied direct edits.</li>
+<li><code>.factory/runs/&lt;id&gt;/</code>: per story files: <code>qa_cases.md</code>, <code>plan.md</code>, <code>verify.log</code>, <code>review.md</code>, <code>qa_report.md</code>, <code>summary.md</code>, review packet.</li>
+<li><code>.factory/context/project.md</code>: a running digest of what earlier stories built, so later stories know the interfaces without reading old code.</li>
+<li><code>.factory/usage.db</code> (SQLite): tokens, cache reads/writes, turns and duration per run. I chose SQLite over a Postgres container to keep it zero-setup.</li>
+<li><code>factory.config.json</code>: everything project-specific (how to start services, health URLs, check commands, QA style). The flow itself is generic.</li>
+</ul>
+<h3>Git flow</h3>
+<p>Each story works on <code>story/&lt;id&gt;-slug</code>, is squash-merged into <code>factory/integration</code> as one commit, and everything goes to <code>main</code> only after the human accepts every story. The release is one merge commit.</p>
+
+<h2 id="pipeline">Pipeline</h2>
+<div class="pipe"><span class="h">Gate 1: human approves stories</span><span>QA design</span><span>Plan (Opus)</span><span>Build</span><span>Verify (script)</span><span>Review</span><span>QA test (live)</span><span>Integrate</span><span class="h">Gate 2: human review queue</span><span>Release</span></div>
+<h3>Planning phase (<code>/factory-plan</code>)</h3>
+<ol>
+<li><b>BA agent</b> reads the design doc and writes small stories (aim: under ~300 changed lines each) with Given/When/Then acceptance criteria, each traced to a spec section, in an order that is easy to review.</li>
+<li><b>AC critic</b> tightens them: every criterion must be testable, unambiguous and in scope.</li>
+<li><b>Human gate 1:</b> I approve the board once (Definition of Ready). Open questions are answered with <code>factory.py answer</code>.</li>
+</ol>
+<h3>Per story (<code>/factory-run-one</code>, fresh session each time)</h3>
+<ol>
+<li><b>QA Designer</b> writes manual-style test cases from the acceptance criteria, before any code exists.</li>
+<li><b>Planner</b> (Opus, read-only) writes <code>plan.md</code>: files, tests, steps. Can stop with NEEDS_HUMAN questions.</li>
+<li><b>Builder</b> (Sonnet) writes the failing test first, then the smallest change, commits everything, and confirms a clean tree.</li>
+<li><b>Verify</b> (script, zero tokens): lint, full test suite, story checks, and a <span class="k">tests-are-real</span> check: the new tests must <i>fail</i> on the integration branch without the change, which proves they test something. Fails go back to the builder, up to 3 times.</li>
+<li><b>Reviewer</b> (read-only) reviews against the plan and spec; blocking items go back to the builder, at most 2 rounds; re-reviews look only at the new diff.</li>
+<li><b>QA Tester</b> tests the <i>running</i> system after a service restart, choosing HTTP, browser or CLI per case, and explores extra edge cases. Bugs go back to the builder (max 2 rounds). Gaps that no criterion covers become <b>proposed stories</b>, never silent scope creep.</li>
+<li><b>Integrate:</b> builder writes a 15-line summary, the script squash-merges and writes a review packet (largest files first).</li>
+</ol>
+<h3>Review phase (<code>/factory-review</code>)</h3>
+<p><b>Human gate 2:</b> stories wait in a queue in review order. For each I choose accept, request changes (creates a FIX story that runs through the same pipeline) or handle a proposal. The factory never waits for me; it keeps building. <code>/factory-release</code> merges to main once all are accepted.</p>
+<h3>Story states</h3>
+<p><code>DRAFT → TODO → QA_DESIGN → PLANNING → BUILDING → VERIFYING → REVIEW → QA_TESTING → INTEGRATED → ACCEPTED | CHANGES → DONE</code>, plus <code>NEEDS_HUMAN</code>, <code>FAILED</code>, <code>PROPOSED</code>, <code>DEFERRED</code>, <code>REJECTED</code>, <code>PAUSED</code>. Retry caps: verify 3, review 2, QA 2. Hitting a cap escalates to the human instead of looping forever.</p>
+
+<h2 id="agents">The eight agents</h2>
+<table class="stack"><thead><tr><th>Agent</th><th>Model</th><th>Job</th><th>Cannot</th></tr></thead><tbody>
+<tr><td>BA</td><td>Sonnet</td><td>Design doc → stories with Given/When/Then AC</td><td>Write code</td></tr>
+<tr><td>AC critic</td><td>Sonnet</td><td>Make every criterion testable and traceable</td><td>Add scope</td></tr>
+<tr><td>Project manager</td><td>Haiku</td><td>Decisions only (e.g. triage), not board edits</td><td>Edit the board</td></tr>
+<tr><td>QA designer</td><td>Sonnet</td><td>Test cases from AC, before code</td><td>See the code</td></tr>
+<tr><td>Planner</td><td>Opus</td><td>Implementation plan</td><td>Edit files</td></tr>
+<tr><td>Builder</td><td>Sonnet</td><td>Test-first implementation, fixes, summary</td><td>Touch the spec, mocks, board, other branches</td></tr>
+<tr><td>Reviewer</td><td>Sonnet</td><td>Code review vs plan and spec</td><td>Edit files</td></tr>
+<tr><td>QA tester</td><td>Sonnet</td><td>Manual-style testing of the running service</td><td>Edit code or tests</td></tr>
+</tbody></table>
+<p class="note">Every agent returns only a fixed 3–4 line reply block (for example <code>QA: PASS | BUGS_FOUND / CASES / BUGS / PROPOSED</code>), so the orchestrator stays small.</p>
+
+<h2 id="context">Context engineering (the hardest part)</h2>
+<p>On a Pro plan, tokens are the budget. Section 7 of the spec is as important as the pipeline.</p>
+<ul>
+<li><b>Disk is the only memory.</b> One fresh session per story; nothing carries over in chat. Context passes as files on disk.</li>
+<li><b>Pass paths, not contents.</b> The orchestrator tells an agent "story S3, plan at <code>.factory/runs/S3/plan.md</code>"; the agent reads only what it needs.</li>
+<li><b>Story card:</b> <code>factory.py card &lt;id&gt;</code> prints just that story, its AC, and the spec sections it cites, instead of the whole spec.</li>
+<li><b>Scripts instead of tokens:</b> board updates, service start, checks, merges and packets cost nothing.</li>
+<li><b>Trimmed outputs:</b> logs are summarised to tails; review packets show the largest files first.</li>
+<li><b>Right-sized models:</b> Opus only for planning, Haiku for PM decisions, Sonnet for the rest.</li>
+<li><b>Measured, not guessed:</b> every run's tokens go into <code>usage.db</code>; <code>factory.py usage</code> and <code>report</code> print per story, per model and per day.</li>
+<li><b>Survives the usage limit:</b> <code>pause</code>/<code>resume</code>, and a story restarts at the step matching its status without redoing finished steps.</li>
+</ul>
+<h3>Measured usage for the whole run</h3>
+<p class="note">13 story sessions. Input + output tokens per story (cache reads are separate and much cheaper). Source: <code>factory.py usage</code>.</p>
+<div id="bars"></div>
+<p>Total: about <b>38,500</b> input + output tokens and <b>30.2 million</b> cache-read tokens. Claude Code reports an API-equivalent figure of about $22.7, but nothing was billed: it all ran under a Claude Pro subscription with no API key. Retries recorded: S2 3, S5 2, S3 2, S6 1, S4 1.</p>
+
+<h2 id="guard">Guardrails</h2>
+<ul>
+<li><b><code>.claude/settings.json</code> deny rules:</b> no edits to the spec, <code>board.json</code>, mocks, <code>.env</code>, <code>factory.py</code> or the check script; no <code>git push</code>, <code>checkout</code>, <code>merge</code> or <code>rebase</code> by agents.</li>
+<li><b>PostToolUse hook</b> (<code>lint_changed.py</code>): lints each file right after an edit, so mistakes are caught in the same turn.</li>
+<li><b>Stop hook</b> (<code>check_before_stop.py</code>): blocks a story session from stopping mid-pipeline (up to 3 times), and surfaces escalations to the human.</li>
+<li><b>Clean-tree guards:</b> verify and integrate refuse to run on uncommitted changes.</li>
+<li><b>Temporary API errors</b> (429, 529, 5xx, timeouts) are retried twice with a wait before escalating.</li>
+<li><b>Project <code>CLAUDE.md</code>:</b> match the spec exactly; better ideas go to the human, never into the code.</li>
+</ul>
+
+<h2 id="run">The worked run: an expense approval service</h2>
+<p>I tested the factory with a realistic backend task: an expense approval service with FastAPI, SQLite, an AI policy check with Claude, approval rules, and payouts to an unreliable finance API, run against mock AI and finance services.</p>
+<table class="stack"><thead><tr><th>Story</th><th>What it built</th><th>Size</th></tr></thead><tbody>
+<tr><td>S1</td><td>Skeleton: <code>run.py</code>, config, SQLite init, JSON error handlers</td><td>8 files, +267</td></tr>
+<tr><td>S2</td><td>Create and get expense, strict validation, CREATED audit</td><td>2 files, +379</td></tr>
+<tr><td>S3</td><td>Approve / reject, PENDING lock, audit endpoint</td><td>3 files, +260</td></tr>
+<tr><td>S4</td><td>AI policy check: strict JSON parsing, OK / FLAGGED / NEEDS_REVIEW</td><td>4 files, +385</td></tr>
+<tr><td>S5</td><td>Approval rules: roles, self-approval, over 100,000 needs director, comment rule</td><td>3 files, +403</td></tr>
+<tr><td>S6</td><td>Finance payout: retries, idempotency key, SENT / FAILED audit</td><td>4 files, +584</td></tr>
+<tr><td>S7</td><td>Edge-case tests and README</td><td>2 files, +192</td></tr>
+<tr><td>S1-FIX1</td><td>From my review: remove test-only route; all 422s as <code>{"error"}</code></td><td>+30 / −10</td></tr>
+<tr><td>S3-FIX1</td><td>From my review: DB error → 500 with rollback; only a lost race → 409</td><td>+131 / −3</td></tr>
+<tr><td>S6-FIX1</td><td>From my review: 10-second total budget on finance retries</td><td>+62 / −3</td></tr>
+</tbody></table>
+<p>Timeline: first commit 29 Nov 2026, release to main 30 Nov 2026, final fixes the same evening. Two QA proposals were raised by the QA tester; I rejected one as out of scope and one as already covered by a fix story.</p>
+<h3>Product design decisions (the factory followed the spec)</h3>
+<ul>
+<li>Money as integer minor units with <code>Decimal</code>, never float; strict validation rejects <code>"4500"</code> and <code>true</code>.</li>
+<li>Status change and its audit row in one transaction; <code>UPDATE … WHERE status='PENDING'</code> so two concurrent decisions cannot both win (loser gets 409).</li>
+<li>AI output never trusted: anything other than valid <code>{"decision":"OK"|"FLAG","reason"}</code> becomes NEEDS_REVIEW, and the expense is still created.</li>
+<li>Finance idempotency key = expense id, so retries after "recorded, then 500" never pay twice; 5xx, timeouts and 429 (honouring Retry-After) retried, other 4xx not; capped at ~10 s; approval stands if finance fails.</li>
+</ul>
+
+<h2 id="results">Results and verification</h2>
+<ul>
+<li>Acceptance checks (<code>check_basics.py</code>) against the mocks: <b>6 of 6</b>.</li>
+<li>My live edge-case script against the mocks: <b>31 of 31</b> (every scripted AI answer type, finance record-then-fail, finance down, rate limit, slow responses, all 403/409/422 rules, rejected never paid).</li>
+<li>Automated tests: <b>106 passing in about 6 seconds</b>, plus ruff lint clean.</li>
+<li>Clean-room check: unzipped the submission into an empty folder, fresh venv, fresh install, re-ran everything.</li>
+</ul>
+
+<h2 id="lessons">Problems the run exposed, and what I changed</h2>
+<p>Running it for real was the point. Each failure became a fix in the kit, not a one-off patch.</p>
+<table class="stack"><thead><tr><th>Problem</th><th>Cause</th><th>Fix</th></tr></thead><tbody>
+<tr><td>Integrated commit missing a file</td><td>Builder left <code>main.py</code> uncommitted</td><td>Builder must commit and show a clean <code>git status</code>; verify and integrate refuse a dirty tree</td></tr>
+<tr><td>QA passed on old code</td><td>Service process still ran the previous branch</td><td><code>factory.py restart</code> before every QA step</td></tr>
+<tr><td>Story escalated on a 529</td><td>Temporary API overload</td><td>Retry temporary errors twice with a wait</td></tr>
+<tr><td>Loop died early</td><td>App not built yet, so health check failed</td><td>Warn and continue</td></tr>
+<tr><td>Hit the 5-hour usage limit mid-story</td><td>Long run</td><td><code>pause</code>/<code>resume</code>; status-based resume</td></tr>
+<tr><td>Usage report showed "$"</td><td>Claude Code's API-equivalent figure</td><td>Relabelled "API-equivalent, not billed"</td></tr>
+<tr><td>AI check said "unavailable" in a real run</td><td>Shell variable pointed the SDK at the real API; code had no mock default</td><td>Defaults now match the spec; documented the override</td></tr>
+<tr><td>Fresh install could break</td><td>Unpinned <code>requirements.txt</code></td><td>Pinned the tested versions</td></tr>
+<tr><td>Empty AI reply could cause a 500</td><td>Only API errors were caught</td><td>Any unreadable reply → NEEDS_REVIEW; tests added</td></tr>
+<tr><td>404/409/422 from finance retried</td><td>Only 400 treated as final</td><td>All 4xx except 429 fail at once; parametrised test</td></tr>
+<tr><td>Tests took 101 s</td><td>Finance stub undone by module reload</td><td>Patch at source; back to ~6 s</td></tr>
+</tbody></table>
+<p class="note">Lesson: the mocks, the clean-room install and my own review found things the agents' own checks did not. Human review at gate 2 and independent verification earned their place.</p>
+
+<h2 id="limits">Honest limits</h2>
+<ul>
+<li>Run on one project so far; "generic" is a design goal, proven once.</li>
+<li>Sequential: one story at a time; no parallel worktrees yet.</li>
+<li>The mock services were not available during the factory run, so AI and finance behaviour was first proven with mocked SDK/HTTP in tests and only later against the real mocks (where two defaults bugs surfaced).</li>
+<li>Small leftovers: duplicate tests in S7, a raw DB error message in 500 responses.</li>
+<li>Next steps: parallel stories in git worktrees, cross-project runs, a dashboard over <code>usage.db</code>.</li>
+</ul>
+
+<h2 id="cv">CV lines</h2>
+<ul>
+<li>Designed and built a local multi-agent "software factory" on Claude Code: 8 specialised agents (BA, AC critic, QA designer, planner, builder, reviewer, QA tester, PM) drive each story from Given/When/Then criteria to reviewed, tested, integrated code with only two human checkpoints.</li>
+<li>Engineered context and cost: one fresh session per story, file-based hand-offs, deterministic scripts for state and git flow, per-run token tracking in SQLite; ran a 10-story project end to end on a Claude Pro plan with no paid API usage.</li>
+<li>Added trust mechanisms: tests-must-fail-without-the-change check, clean-tree guards, retry caps with human escalation, permission deny rules and Claude Code hooks.</li>
+<li>Used it to deliver a FastAPI/SQLite expense approval service with an LLM policy check and idempotent payment retries: 106 tests, 6/6 acceptance checks, 31/31 live edge cases.</li>
+</ul>
+
+<h2 id="qa">Interview questions and answers</h2>
+<div id="qas"></div>
+
+<h2 id="facts">Fact sheet (for quick lookup)</h2>
+<pre id="factsheet">Name: Software Factory (v2). Built on Claude Code (CLI, subagents, skills, hooks, headless -p mode).
+Kit: factory.py (~1,070 lines, Python stdlib), factory.config.example.json, CLAUDE.template.md, README.md,
+  .claude/settings.json, 2 hooks (lint_changed.py PostToolUse, check_before_stop.py Stop),
+  8 agents (ba, ac-critic, project-manager[haiku], qa-designer, planner[opus], builder, reviewer, qa-tester),
+  5 skills (factory-plan, factory-run-one, factory-status, factory-review, factory-release).
+Spec: "Software Factory.md", 749 lines, 13 sections.
+factory.py commands: install, import-board, approve-board, next, set-status, answer, propose, card,
+  up/down/health/restart, branch, verify, integrate, review, accept, changes, proposal, release,
+  loop, usage, report, pause, resume, log, render.
+Human gates: 1 = approve stories+AC; 2 = per-story review queue in review order (accept/changes/proposal).
+Retry caps: verify 3, review 2, QA 2. Temporary API errors: 2 retries with 60 s wait.
+Verify layers: lint, full tests, story checks, tests-are-real (new tests must fail on integration branch).
+Git: story/&lt;id&gt;-slug -> squash into factory/integration -> release merge into main.
+Usage DB: .factory/usage.db (SQLite). Run totals: 13 sessions, ~38.5k in+out tokens, ~30.2M cache reads,
+  ~$22.7 API-equivalent (not billed; Claude Pro subscription).
+Test project: expense approval service (FastAPI, Pydantic strict, SQLite, anthropic SDK, httpx, uvicorn).
+  10 stories (S1-S7 + 3 FIX). Release commit on main. 106 tests, 6/6 basic checks, 31/31 live edge cases.
+Dates: run 29-30 Nov 2026.</pre>
+</main>
+<footer><div class="w note">Designed by me; implemented with Claude Code. Figures come from the factory's own usage database, git history and test runs.</div></footer>
+
+<script>{
+const u=[["S2",6216],["S5",5858],["S3",4967],["S1",3922],["S6",3646],["S4",3383],["S1-FIX1",3314],["S3-FIX1",2596],["S7",2555],["S6-FIX1",2065]];
+const m=6216;document.getElementById('bars').innerHTML=u.map(([s,t])=>`<div class="bar"><span>${s}</span><i style="width:${t/m*100}%"></i><span>${t.toLocaleString()}</span></div>`).join('');
+const q=[
+["Walk me through the system in two minutes.","A design doc goes in. A BA agent writes small stories with Given/When/Then acceptance criteria and an AC critic tightens them; I approve them once. Then a script loops over stories, starting one fresh Claude Code session per story. Inside, a thin orchestrator calls agents in order: QA designer writes test cases, an Opus planner writes the plan, the builder works test-first, a script verifies, a reviewer reviews, a QA tester tests the running service, and the story is squash-merged to an integration branch. Finished stories queue for my review in order; when all are accepted, one release merges to main."],
+["Why not just use one big agent session?","Three reasons: self-grading (the same context that wrote code approves it), context rot (a long session fills with logs and diffs and quality drops), and review pain (one huge diff). Separate roles with separate context, deterministic checks and small stories fix all three."],
+["How do you stop the model from writing fake tests?","The verify script has a tests-are-real layer: it takes the new or changed test files and runs them against the integration branch without the change. They must fail. If they pass without the code, they prove nothing and the story goes back to the builder."],
+["How is context passed between agents?","Only through files on disk. Agents get a story id and file paths, never pasted contents. factory.py card prints just that story, its criteria and the spec sections it cites. Each story builds a 15-line summary, and project.md accumulates interfaces for later stories."],
+["How did you keep it within a Pro plan?","Scripts do everything deterministic (zero tokens); the orchestrator never reads code; models are right-sized (Opus only for planning, Haiku for PM); outputs are trimmed; every run's tokens are logged to SQLite so I measured instead of guessed; and pause/resume plus status-based resume survive the 5-hour limit."],
+["Where are the humans, and why only two places?","Gate 1: approving stories and criteria, because wrong requirements make everything after them wasted. Gate 2: reviewing each finished story in order, because humans are good at judging small focused changes. The factory never waits on review. Anything else that needs a human is an escalation (cap reached, planner questions, repeated API failures)."],
+["What happens when something fails repeatedly?","Hard caps: verify 3 attempts, review 2 rounds, QA 2 rounds. Past a cap the story goes to NEEDS_HUMAN or FAILED with a note, and a Stop hook surfaces escalations. No infinite loops."],
+["What is the difference between a bug and a gap?","A bug breaks an acceptance criterion or the spec and goes back to the builder. A gap is sensible behaviour no criterion covers; the QA tester proposes it as a new story for the human to accept or reject. That keeps scope controlled."],
+["What did running it for real teach you?","Agents' own checks are not enough. The builder once left a file uncommitted, QA once tested a stale process, and later the mock services plus a clean-room install found two configuration defaults and an unpinned dependency the run had missed. Each became a permanent fix in the kit: clean-tree guards, restart before QA, pinned requirements."],
+["How do you guarantee a payment is never made twice?","The idempotency key is the expense id, so every retry, including after the finance mock records the payment and then returns 500, returns the original payment. Verified live: record_then_fail, fail, ok gives exactly one payment of the right amount."],
+["How do you handle untrusted AI output in the product?","Ask for strict JSON with decision OK or FLAG and a reason; anything else (not JSON, missing field, unknown value, empty reply, API error, timeout) becomes NEEDS_REVIEW. The expense is always created. Approving a FLAGGED or NEEDS_REVIEW expense needs a comment."],
+["What would you build next?","Parallel stories in git worktrees for independent work, running it on more projects to prove it is generic, and a small dashboard over the usage database."],
+["How much of this did you write versus the AI?","I designed the process, roles, states, limits and token strategy, wrote the spec with Claude Code, and directed, reviewed and fixed the implementation. Claude Code wrote most of the code under that design. I can explain every component and why it exists."],
+["Why SQLite for usage tracking instead of Postgres?","Zero setup, no Docker, one file next to the board, and it is easy to query. Postgres would be the move if several machines or people ran factories."]];
+document.getElementById('qas').innerHTML=q.map(([a,b])=>`<details><summary>${a}</summary><p>${b}</p></details>`).join('');
+addEventListener("claude:export",e=>e.detail.setRows("#qas",q.map(([a,b])=>({Question:a,Answer:b}))));
+}</script>
+</body></html>
